@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { Settings } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Flappy Bird" }, { name: "description", content: "Classic Flappy Bird remake in your browser." }] }),
@@ -15,12 +16,20 @@ const spacingAt = (s: number) => 230 - level(s) * 50;
 // Each mode starts further along the same difficulty ramp (value = points of head start).
 const MODES = { easy: 0, normal: 12, hard: 28 } as const;
 type Mode = keyof typeof MODES;
+const COLORS = [
+  { name: "Blue", value: "#3b9ff0" }, { name: "Yellow", value: "#f8d030" }, { name: "Red", value: "#e8453c" },
+  { name: "Green", value: "#5ccf4a" }, { name: "Purple", value: "#a065e0" }, { name: "Pink", value: "#f37ac0" },
+];
 const GRAV = 0.25, FLAP = -5.8, MAX_FALL = 7;
 
 function Index() {
   const ref = useRef<HTMLCanvasElement>(null);
   const [mode, setMode] = useState<Mode>("easy");
   const [playing, setPlaying] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [color, setColor] = useState(COLORS[0]!.value);
+  const colorRef = useRef(color);
+  colorRef.current = color;
   const modeRef = useRef<Mode>("easy");
   modeRef.current = mode;
   const changeRef = useRef<() => void>(() => {});
@@ -89,10 +98,10 @@ function Index() {
       // bird
       ctx.save(); ctx.translate(BX, y);
       ctx.rotate(state === "ready" ? 0 : Math.max(-0.5, Math.min(1.4, vy / 7)));
-      ctx.fillStyle = "#f8d030"; ctx.strokeStyle = "#543847"; ctx.lineWidth = 2.5;
+      ctx.fillStyle = colorRef.current; ctx.strokeStyle = "#543847"; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.ellipse(0, 0, R + 3, R, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       const wing = state === "over" ? 0 : Math.sin(frame / 3) * 5;
-      ctx.fillStyle = "#fff6d0"; ctx.beginPath(); ctx.ellipse(-7, 2 + wing, 8, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.beginPath(); ctx.ellipse(-7, 2 + wing, 8, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(7, -5, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(9, -5, 2.2, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#f05a28"; ctx.beginPath(); ctx.ellipse(15, 3, 8, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -121,14 +130,35 @@ function Index() {
       <h1 className="sr-only">Flappy Bird</h1>
       <canvas ref={ref} width={W} height={H} aria-label="Flappy Bird game"
         className="h-auto max-h-[85vh] w-full max-w-[400px] touch-none rounded-lg shadow-2xl select-none" style={{ aspectRatio: `${W}/${H}` }} />
-      <div role="group" aria-label="Difficulty" className="flex gap-2">
-        {(Object.keys(MODES) as Mode[]).map((m) => (
-          <button key={m} type="button" disabled={playing} aria-pressed={mode === m}
-            onClick={(e) => { setMode(m); e.currentTarget.blur(); }}
-            className={`rounded-md border-2 border-[#543847] px-4 py-2 font-bold capitalize text-[#543847] transition disabled:opacity-40 ${mode === m ? "bg-[#f8d030]" : "bg-[#ded895] hover:bg-[#f0e8a8]"}`}>
-            {m}
-          </button>
-        ))}
+      <div className="fixed right-4 bottom-4 flex flex-col items-end gap-2">
+        {open && (
+          <div role="dialog" aria-label="Settings" className="w-64 rounded-lg border-2 border-[#543847] bg-[#ded895] p-4 text-[#543847] shadow-xl">
+            <p className="mb-2 text-sm font-bold">Difficulty</p>
+            <div role="group" aria-label="Difficulty" className="mb-4 flex gap-2">
+              {(Object.keys(MODES) as Mode[]).map((m) => (
+                <button key={m} type="button" disabled={playing} aria-pressed={mode === m}
+                  onClick={(e) => { setMode(m); e.currentTarget.blur(); }}
+                  className={`flex-1 rounded-md border-2 border-[#543847] px-2 py-1 text-sm font-bold capitalize transition disabled:opacity-40 ${mode === m ? "bg-[#f8d030]" : "bg-white/50 hover:bg-white"}`}>
+                  {m}
+                </button>
+              ))}
+            </div>
+            <p className="mb-2 text-sm font-bold">Bird color</p>
+            <div role="group" aria-label="Bird color" className="flex flex-wrap gap-2">
+              {COLORS.map((c) => (
+                <button key={c.name} type="button" aria-label={c.name} aria-pressed={color === c.value} disabled={playing}
+                  onClick={(e) => { setColor(c.value); e.currentTarget.blur(); }}
+                  className={`size-8 rounded-full border-2 border-[#543847] transition disabled:opacity-40 ${color === c.value ? "ring-3 ring-[#543847] ring-offset-2 ring-offset-[#ded895]" : ""}`}
+                  style={{ backgroundColor: c.value }} />
+              ))}
+            </div>
+            {playing && <p className="mt-3 text-xs">Settings can be changed between runs.</p>}
+          </div>
+        )}
+        <button type="button" aria-label="Settings" aria-expanded={open} onClick={(e) => { setOpen((o) => !o); e.currentTarget.blur(); }}
+          className="flex size-12 items-center justify-center rounded-full border-2 border-[#543847] bg-[#f8d030] text-[#543847] shadow-lg transition hover:rotate-45">
+          <Settings className="size-6" />
+        </button>
       </div>
     </main>
   );
