@@ -52,7 +52,7 @@ function Index() {
       ctx.fillStyle = "#5ee270"; ctx.fillRect(0, 470, W, 50);
       // pipes
       for (const p of pipes) {
-        for (const [py, ph, capY] of [[0, p.top, p.top - 24], [p.top + GAP, GROUND - p.top - GAP, p.top + GAP]]) {
+        for (const [py, ph, capY] of [[0, p.top, p.top - 24], [p.top + GAP, GROUND - p.top - GAP, p.top + GAP]] as [number, number, number][]) {
           ctx.fillStyle = "#73bf2e"; ctx.fillRect(p.x, py, PIPE_W, ph);
           ctx.fillStyle = "#9ce659"; ctx.fillRect(p.x + 6, py, 8, ph);
           ctx.fillStyle = "#73bf2e"; ctx.fillRect(p.x - 4, capY, PIPE_W + 8, 24);
