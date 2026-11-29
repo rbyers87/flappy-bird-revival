@@ -6,7 +6,13 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const W = 400, H = 600, GROUND = 520, GAP = 150, PIPE_W = 64, SPEED = 2.4, GRAV = 0.42, FLAP = -7.6;
+const W = 400, H = 600, GROUND = 520, PIPE_W = 64;
+// Difficulty ramps with score: starts gentle, reaches full speed around 40 points.
+const level = (score: number) => Math.min(1, score / 40);
+const speedAt = (s: number) => 1.5 + level(s) * 1.3;
+const gapAt = (s: number) => 190 - level(s) * 50;
+const spacingAt = (s: number) => 230 - level(s) * 50;
+const GRAV = 0.25, FLAP = -5.8, MAX_FALL = 7;
 
 function Index() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -15,8 +21,8 @@ function Index() {
     let state: "ready" | "play" | "over" = "ready";
     let y = 260, vy = 0, frame = 0, score = 0, groundX = 0;
     let best = Number(localStorage.getItem("flappy-best") || 0);
-    let pipes: { x: number; top: number; passed: boolean }[] = [];
-    const reset = () => { state = "ready"; y = 260; vy = 0; pipes = []; score = 0; frame = 0; };
+    let pipes: { x: number; top: number; gap: number; passed: boolean }[] = [];
+    const reset = () => { state = "ready"; y = 260; vy = 0; pipes = []; score = 0; frame = 0; dist = 0; };
     const flap = () => {
       if (state === "over") return reset();
       if (state === "ready") state = "play";
@@ -26,25 +32,27 @@ function Index() {
     const down = (e: PointerEvent) => { e.preventDefault(); flap(); };
     window.addEventListener("keydown", key); c.addEventListener("pointerdown", down);
     const BX = 100, R = 14;
-    let raf = 0;
-    const loop = () => {
-      frame++;
+    let raf = 0, last = performance.now(), dist = 0;
+    const loop = (now: number) => {
+      const dt = Math.min(2, (now - last) / (1000 / 60)); last = now;
+      frame += dt; const SPEED = speedAt(score) * dt;
       if (state !== "over") groundX = (groundX - SPEED) % 24;
       if (state === "ready") y = 260 + Math.sin(frame / 10) * 6;
       if (state === "play") {
-        vy += GRAV; y += vy;
-        if (frame % 95 === 0) pipes.push({ x: W, top: 70 + Math.random() * (GROUND - GAP - 140), passed: false });
+        vy = Math.min(MAX_FALL, vy + GRAV * dt); y += vy * dt;
+        dist += SPEED;
+        if (dist >= spacingAt(score) || pipes.length === 0) { dist = 0; const gap = gapAt(score); pipes.push({ x: W, top: 70 + Math.random() * (GROUND - gap - 140), gap, passed: false }); }
         for (const p of pipes) {
           p.x -= SPEED;
           if (!p.passed && p.x + PIPE_W < BX) { p.passed = true; score++; }
-          if (BX + R > p.x && BX - R < p.x + PIPE_W && (y - R < p.top || y + R > p.top + GAP)) state = "over";
+          if (BX + R > p.x && BX - R < p.x + PIPE_W && (y - R < p.top || y + R > p.top + p.gap)) state = "over";
         }
         pipes = pipes.filter((p) => p.x > -PIPE_W);
         if (y - R < 0) { y = R; vy = 0; }
         if (y + R > GROUND) state = "over";
         if (state === "over") { best = Math.max(best, score); localStorage.setItem("flappy-best", String(best)); }
       }
-      if (state === "over" && y + R < GROUND) { vy += GRAV; y = Math.min(y + vy, GROUND - R); }
+      if (state === "over" && y + R < GROUND) { vy = Math.min(MAX_FALL, vy + GRAV * dt); y = Math.min(y + vy * dt, GROUND - R); }
       // sky
       ctx.fillStyle = "#4ec0ca"; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = "#e8f6f0";
@@ -52,7 +60,7 @@ function Index() {
       ctx.fillStyle = "#5ee270"; ctx.fillRect(0, 470, W, 50);
       // pipes
       for (const p of pipes) {
-        for (const [py, ph, capY] of [[0, p.top, p.top - 24], [p.top + GAP, GROUND - p.top - GAP, p.top + GAP]] as [number, number, number][]) {
+        for (const [py, ph, capY] of [[0, p.top, p.top - 24], [p.top + p.gap, GROUND - p.top - p.gap, p.top + p.gap]] as [number, number, number][]) {
           ctx.fillStyle = "#73bf2e"; ctx.fillRect(p.x, py, PIPE_W, ph);
           ctx.fillStyle = "#9ce659"; ctx.fillRect(p.x + 6, py, 8, ph);
           ctx.fillStyle = "#73bf2e"; ctx.fillRect(p.x - 4, capY, PIPE_W + 8, 24);
@@ -68,7 +76,7 @@ function Index() {
       ctx.strokeStyle = "#543847"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, GROUND); ctx.lineTo(W, GROUND); ctx.stroke();
       // bird
       ctx.save(); ctx.translate(BX, y);
-      ctx.rotate(state === "ready" ? 0 : Math.max(-0.5, Math.min(1.4, vy / 9)));
+      ctx.rotate(state === "ready" ? 0 : Math.max(-0.5, Math.min(1.4, vy / 7)));
       ctx.fillStyle = "#f8d030"; ctx.strokeStyle = "#543847"; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.ellipse(0, 0, R + 3, R, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       const wing = state === "over" ? 0 : Math.sin(frame / 3) * 5;
